@@ -3,6 +3,9 @@
 Connects cybercrime complaints that mention the same UPI ID, phone number or bank
 account, and shows the evidence behind every link.
 
+**Live demo:** https://mulenet-eta.vercel.app
+(server: https://mulenet-api-fgpt.onrender.com, which can take a minute to wake up)
+
 The main question it tries to answer: **can complaints be connected without wrongly
 linking unrelated people?**
 
