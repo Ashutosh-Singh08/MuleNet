@@ -80,7 +80,50 @@ footer p { color: var(--muted); font-size: 13px; }
 .hero h1 em { font-style: normal; color: var(--teal); }
 .hero .lead { font-size: 17px; color: var(--muted); max-width: 34em; }
 .actions { display: flex; flex-wrap: wrap; gap: 12px; margin: 26px 0 16px; }
-.hero svg { width: 100%; height: auto; display: block; margin: 10px 0; }
+.try-dots { display: grid; grid-template-columns: 1fr 1.4fr; gap: 44px; align-items: center; }
+.try-dots h2 { margin-bottom: 10px; }
+.try-dots svg { width: 100%; height: auto; display: block; margin: 10px 0; }
+
+/* the animated network at the top of the home page */
+.scene {
+  --loop: 10s; margin: 0; border-radius: 22px; overflow: hidden; color: #fff;
+  border: 5px solid #fff; box-shadow: 0 18px 40px rgba(6, 63, 58, .22);
+  background:
+    repeating-linear-gradient(30deg, transparent 0 33px, rgba(255, 255, 255, .05) 33px 34px),
+    repeating-linear-gradient(-30deg, transparent 0 33px, rgba(255, 255, 255, .05) 33px 34px),
+    linear-gradient(160deg, #052f2c, #0b6b61 60%, #17a392);
+}
+.scene svg { width: 100%; height: auto; display: block; }
+.scene .wire { stroke: #fff; stroke-opacity: .28; stroke-width: 1.2; }
+.scene .node { fill: #b9c9c6; stroke: #fff; stroke-width: 3; }
+.scene .hot { fill: #e5483b; }
+.scene .wait { fill: #e8a33d; }
+.scene .trail { fill: none; stroke: #ff7a6b; stroke-width: 3.5; stroke-dasharray: 100; stroke-linejoin: round; }
+.scene .ring { fill: none; stroke: #ff8a7d; stroke-width: 2; opacity: 0; transform-box: fill-box; transform-origin: center; }
+.scene .packet { fill: #ffe9a8; opacity: 0; }
+/* Each part starts --d into the loop. --elapsed keeps the loop in step if the page is redrawn. */
+.scene .flag, .scene .lift, .scene .ring, .scene .packet, .scene .trail, .scene figcaption span {
+  animation: var(--loop) calc(var(--d) - var(--elapsed)) infinite both;
+}
+.scene .flag { animation-name: scene-on; }
+.scene .lift { animation-name: scene-lift; }
+.scene .ring { animation-name: scene-ring; }
+.scene .packet { animation-name: scene-travel; animation-timing-function: ease-in; }
+.scene .trail { animation-name: scene-draw; }
+.scene figcaption { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 14px 14px; font-size: 12.5px; }
+.scene figcaption span { padding: 4px 10px; border-radius: 99px; background: rgba(255, 255, 255, .12); animation-name: scene-step; }
+.scene figcaption small { width: 100%; opacity: .75; }
+@keyframes scene-on { 0% { opacity: 0; } 5%, 55% { opacity: 1; } 63%, 100% { opacity: 0; } }
+@keyframes scene-lift { 0% { transform: translate(0, 0); } 6%, 55% { transform: translate(9px, -9px); } 63%, 100% { transform: translate(0, 0); } }
+@keyframes scene-ring { 0% { opacity: 0; transform: scale(.6); } 2% { opacity: .9; } 15% { opacity: 0; transform: scale(2.8); } 100% { opacity: 0; } }
+@keyframes scene-travel {
+  0% { opacity: 0; transform: translate(var(--x1), var(--y1)) translate(calc(-1 * var(--x2)), calc(-1 * var(--y2))); }
+  2% { opacity: 1; }
+  15% { opacity: 1; transform: translate(0, 0); }
+  18%, 100% { opacity: 0; transform: translate(0, 0); }
+}
+@keyframes scene-draw { 0% { stroke-dashoffset: 100; opacity: 1; } 18%, 45% { stroke-dashoffset: 0; opacity: 1; } 52%, 100% { stroke-dashoffset: 0; opacity: 0; } }
+@keyframes scene-step { 0% { background: rgba(255, 255, 255, .12); color: #fff; } 3%, 30% { background: #fff; color: #065f56; } 33%, 100% { background: rgba(255, 255, 255, .12); color: #fff; } }
 .dot { transition: transform 1.3s cubic-bezier(.6, 0, .2, 1), opacity 1s, fill .8s; }
 .fade { transition: opacity .7s 1s; }
 .figures { display: flex; gap: 28px; flex-wrap: wrap; border-top: 1px solid var(--line); padding-top: 14px; }
@@ -169,9 +212,14 @@ textarea { width: 100%; min-height: 220px; padding: 14px; border-radius: 12px; b
 @media (max-width: 860px) {
   .topbar { position: static; flex-wrap: wrap; margin: 8px; padding: 10px 12px; }
   .topbar nav { order: 3; width: 100%; }
-  .hero, .two, .check, .workspace, .grid.three { grid-template-columns: minmax(0, 1fr); }
+  .hero, .try-dots, .two, .check, .workspace, .grid.three { grid-template-columns: minmax(0, 1fr); }
   .stats { grid-template-columns: repeat(2, 1fr); }
   .groups { max-height: 240px; }
 }
 @media (max-width: 520px) { .grid.four { grid-template-columns: minmax(0, 1fr); } }
-@media (prefers-reduced-motion: reduce) { .dot, .fade { transition: none; } }
+/* Without motion, the picture rests in its finished state. */
+@media (prefers-reduced-motion: reduce) {
+  .dot, .fade { transition: none; }
+  .scene * { animation: none !important; }
+  .scene .packet, .scene .ring { display: none; }
+}
