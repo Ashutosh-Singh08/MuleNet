@@ -18,6 +18,7 @@ from fastapi.responses import Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
+from mulenet.check import check
 from mulenet.evaluate import compare, score
 from mulenet.extract import amount_lost
 from mulenet.generate import generate
@@ -52,6 +53,10 @@ class AnalyseRequest(BaseModel):
     split: bool = False
     genuine: list[Item] = Field([], max_length=200)
     approved: list[Item] = Field([], max_length=200)
+
+
+class CheckRequest(BaseModel):
+    text: str = Field(max_length=MAX_TEXT)
 
 
 def read_csv(text):
@@ -186,6 +191,19 @@ def accuracy_table():
 @app.get("/api/accuracy")
 def accuracy():
     return accuracy_table()
+
+
+@lru_cache(maxsize=1)
+def known_complaints():
+    """The linked demo complaints that a single message is compared with."""
+    return analyse(generate())
+
+
+@app.post("/api/check")
+def check_endpoint(request: CheckRequest):
+    if not request.text.strip():
+        raise HTTPException(400, "Type or paste a message first.")
+    return check(request.text, known_complaints())
 
 
 @app.get("/config.js")

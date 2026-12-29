@@ -17,6 +17,7 @@ const state = {
   data: null, demo: null, accuracy: null,
   group: 0, item: null, complaint: null, tour: 0,
   draft: "",
+  message: "", report: null,  // the "Check a message" page
 };
 
 async function api(path, body) {
@@ -75,7 +76,7 @@ async function load(changes = {}) {
     () => load(changes));
   if (ticket !== latest) return false;
   if (!data) {
-    render();  // puts controls back the way they were
+    if (route() !== "#check") render();  // puts controls back the way they were
     return false;
   }
   const selected = state.data?.groups[state.group]?.complaints[0];
@@ -87,7 +88,7 @@ async function load(changes = {}) {
   state.group = Math.max(0, data.groups.findIndex((g) => g.complaints.includes(selected)));
   state.item = null;
   state.complaint = null;
-  render();
+  if (route() !== "#check") render();
   return true;
 }
 
@@ -146,7 +147,7 @@ function home() {
         h("p", { class: "lead" }, "When stolen money moves through mule accounts, each victim reports only their own piece. MuleNet connects complaints that share a UPI ID, phone number or bank account, and shows the evidence for every link."),
         h("div", { class: "actions" },
           h("a", { class: "btn primary", href: "#investigate" }, "Open the live demo →"),
-          h("a", { class: "btn", href: "#try" }, "Try your own complaints")),
+          h("a", { class: "btn", href: "#check" }, "Got a suspicious message?")),
         h("p", { class: "small muted" }, "All demo complaints are fake. A link is a lead for a person to check, not proof that anyone is guilty.")),
       h("div", { class: "card" },
         h("div", { class: "row-between" },
@@ -371,9 +372,98 @@ function tryOwn() {
   ];
 }
 
+/* ---------- check a message ---------- */
+
+const SAMPLES = [
+  ["Electricity bill", "Dear customer, your electricity will be disconnected tonight at 9.30 pm. Install this app and pay Rs 10 to update your bill."],
+  ["Police video call", "A man on a video call said he is a CBI officer. He says I am under digital arrest and must send money today. He told me not to end the call."],
+  ["Known UPI ID", "I paid Rs 4,000 to rahul.390@okhdfcbank after a caller said my KYC had expired and my account would be blocked."],
+  ["Normal bank SMS", "Your OTP for login is 482913. Do not share it with anyone."],
+];
+const LEVELS = {
+  high: ["High risk", "Stop. This has strong signs of fraud."],
+  medium: ["Medium risk", "Be careful. Check before you act."],
+  low: ["No clear warning signs", "We did not find the usual tricks. That is not a guarantee."],
+};
+let latestCheck = 0;
+
+async function runCheck() {
+  const ticket = ++latestCheck;
+  const text = state.message.trim();
+  if (!text) {
+    statusBox.replaceChildren(h("div", {}, h("span", { class: "error" }, "Type or paste a message first.")));
+    return;
+  }
+  const report = await withStatus(() => api("/api/check", { text }), runCheck);
+  if (!report || ticket !== latestCheck || text !== state.message.trim()) return;
+  state.report = report;
+  if (route() !== "#check") return;
+  render();
+  page.querySelector(".report").scrollIntoView({ behavior: "smooth", block: "nearest" });
+}
+
+// Opens the linked group behind a match, when the demo data is the one on screen.
+function showMatch(match) {
+  state.group = state.data.groups.findIndex((g) => g.complaints.includes(match.complaints[0]));
+  state.item = { kind: match.kind, value: match.value };
+  state.complaint = null;
+  state.tour = 0;
+  go("#investigate");
+}
+
+function reportCard() {
+  const report = state.report;
+  if (!report) {
+    return h("div", { class: "card report" }, h("h3", {}, "Your result"),
+      h("p", { class: "muted" }, "You will see the risk level, the words that raised it, the kind of scam and what to do next."));
+  }
+  const [title, summary] = LEVELS[report.level];
+  const inGroup = (m) => state.data?.demo && state.data.groups.some((g) => g.complaints.includes(m.complaints[0]));
+  return h("div", { class: "card report stack" },
+    h("div", { class: `verdict ${report.level}` }, h("strong", {}, title), h("span", {}, summary)),
+    report.hindi_script && h("p", { class: "warn" }, "Hindi script cannot be read yet. Please type it in English or Hinglish."),
+    report.scam && h("div", {}, h("h3", {}, `Looks like: ${report.scam.name}`), h("p", { class: "muted" }, report.scam.how)),
+    report.reasons.length > 0 && h("div", {}, h("h3", {}, "Why"),
+      h("ul", { class: "reasons" }, report.reasons.map((r) =>
+        h("li", {}, h("strong", {}, r.title), h("q", {}, r.quote), h("span", { class: "muted" }, r.why))))),
+    report.matches.map((m) => h("div", { class: "warn" },
+      h("div", {}, `${m.value} is in ${m.complaints.length} complaint${m.complaints.length > 1 ? "s" : ""} in our fake demo data`
+        + (m.common ? ", but looks like a common shop or service, so it is not counted." : ".")),
+      !m.common && inGroup(m) && h("button", { class: "btn small", onclick: () => showMatch(m) }, "See the linked complaints"))),
+    h("div", {}, h("h3", {}, "What to do now"), h("ol", {}, report.actions.map((step) => h("li", {}, step)))));
+}
+
+function checkMessage() {
+  // Editing the text removes the old result, so it is never read as the new one.
+  const edit = (value) => {
+    state.message = value;
+    if (!state.report) return;
+    state.report = null;
+    page.querySelector(".report").replaceWith(reportCard());
+  };
+  const box = h("textarea", { "aria-label": "Message or situation", maxlength: "2000",
+    placeholder: "Paste the message, or tell us what happened. Example: Someone called and asked for my OTP…",
+    oninput: (e) => edit(e.target.value) });
+  box.value = state.message;
+  return [
+    h("div", { class: "page-head" }, h("div", {},
+      h("span", { class: "chip" }, "For everyone"), h("h2", {}, "Check before you pay"))),
+    h("p", { class: "warn", style: "margin-bottom:16px" },
+      "Remove OTPs, PINs, passwords and card numbers first. Your text is sent to our server to be checked and is not saved."),
+    h("div", { class: "check" },
+      h("div", { class: "card stack" }, h("h3", {}, "Message or situation"), box,
+        h("button", { class: "btn primary", onclick: runCheck }, "Check it"),
+        h("div", {}, h("div", { class: "small muted" }, "Or try an example"),
+          h("div", { class: "actions", style: "margin:8px 0 0;gap:8px" }, SAMPLES.map(([label, text]) =>
+            h("button", { class: "btn small", onclick: () => { edit(text); box.value = text; runCheck(); } }, label)))),
+        h("p", { class: "small muted" }, "Works with English and Hinglish. It uses fixed rules, so new scams can slip through.")),
+      reportCard()),
+  ];
+}
+
 /* ---------- routing ---------- */
 
-const PAGES = { "#home": home, "#investigate": investigate, "#review": review, "#accuracy": accuracy, "#try": tryOwn };
+const PAGES = { "#home": home, "#check": checkMessage, "#investigate": investigate, "#review": review, "#accuracy": accuracy, "#try": tryOwn };
 const route = () => (PAGES[location.hash] ? location.hash : "#home");
 
 function render() {

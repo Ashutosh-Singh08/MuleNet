@@ -12,6 +12,16 @@ linking unrelated people?**
 All demo data is fake. This is a learning prototype, not an investigation tool.
 A link is a lead to check, not proof that anyone is guilty.
 
+## Check a message
+
+For one person rather than an investigator. Paste a suspicious message or describe what
+happened, and get a risk level (high, medium or no clear warning signs), the words that
+raised it, the likely kind of scam, any match with the known complaints, and what to do next.
+
+It uses hand-written rules in `mulenet/check.py`, not a trained model. It reads English and
+some Hinglish, not Hindi script. New or unusually worded scams can slip through, and some
+genuine messages may be flagged, including warnings that describe a scam. The complaint match runs against the fake demo data only.
+
 ## Run it locally
 
 ```bash

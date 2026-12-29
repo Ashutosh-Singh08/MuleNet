@@ -44,6 +44,12 @@ class ServerTests(unittest.TestCase):
             self.assertEqual(response.status_code, 400, body)
             self.assertIsInstance(response.json()["detail"], str)
 
+    def test_check_a_message(self):
+        report = client.post("/api/check", json={"text": "Share the OTP now"}).json()
+        self.assertEqual(report["level"], "high")
+        for text, status in [("  ", 400), ("x" * 3000, 422)]:
+            self.assertEqual(client.post("/api/check", json={"text": text}).status_code, status)
+
     def test_website_is_served(self):
         self.assertIn("MuleNet", client.get("/").text)
         self.assertEqual(client.get("/config.js").text.strip(), 'window.API_BASE = "";')
